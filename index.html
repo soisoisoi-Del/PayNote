@@ -299,6 +299,8 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
 .pdedit .bb button{flex:1;border:0;border-radius:10px;padding:10px;font-weight:700}
 .pdedit .bb .ok{background:var(--accent);color:var(--on-accent)}
 .pdedit .bb .ng{background:var(--sheet);color:var(--muted);border:1px solid var(--rule)}
+.suggest{align-self:flex-start;border:1px dashed var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;text-align:left}
+.brow .a small.fee{color:var(--muted)}
 .danger{border:1px solid var(--warn);color:var(--warn);background:none;border-radius:10px;padding:10px;font-weight:700}
 .danger.armed{background:var(--warn);color:var(--sheet)}
 
@@ -389,6 +391,7 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
         <input type="radio" name="type" id="tIn" value="in"><label for="tIn">入った</label>
       </div>
       <label class="amount" for="amount"><span>¥</span><input id="amount" inputmode="numeric" placeholder="0" aria-label="金額"></label>
+      <button type="button" class="suggest" id="eSuggest" hidden></button>
       <div class="chips" id="cats" role="radiogroup" aria-label="カテゴリ"></div>
       <div class="paywrap" id="payWrap">
         <span class="lbl">支払い方法</span>
@@ -557,6 +560,7 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
       <label class="amount" for="bAmount"><span>¥</span><input id="bAmount" inputmode="numeric" placeholder="0" aria-label="金額"></label>
       <div class="bfield"><span class="lbl">口座</span><div class="chips" id="bAccChips" role="radiogroup" aria-label="口座"></div></div>
       <div class="bfield"><span class="lbl">方法</span><div class="chips" id="bMethods" role="radiogroup" aria-label="方法"></div></div>
+      <label class="field" for="bFee" id="bFeeWrap" hidden><span>手数料（なくてもOK）</span><input id="bFee" inputmode="numeric" placeholder="0"></label>
       <label class="field" for="bTo" id="bToWrap" hidden><span id="bToLbl">送り先</span><select id="bTo"></select></label>
       <div class="blink" id="bLinkWrap" hidden>
         <label class="check" for="bLink"><input type="checkbox" id="bLink"><span id="bLinkLbl">記録画面の収入にも入れる</span></label>
@@ -582,12 +586,12 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
   </section>
 
   <section data-sec="badd" class="card" id="accAddCard">
-    <h2>口座・電子マネーを追加</h2>
+    <h2>口座・電子マネー・カードを追加</h2>
     <form id="accForm" class="accform" autocomplete="off" novalidate>
-      <label class="field" for="accKind"><span>種類</span><select id="accKind"><option value="bank">銀行口座</option><option value="emoney">電子マネー（PayPayなど）</option></select></label>
+      <label class="field" for="accKind"><span>種類</span><select id="accKind"><option value="bank">銀行口座</option><option value="qr">QR決済・電子マネー（PayPayなど）</option><option value="ic">交通系IC（Suicaなど）</option><option value="card">クレジットカード</option></select></label>
       <div class="row2">
         <label class="field" for="accName"><span>名前</span><input id="accName" maxlength="16" placeholder="例：ゆうちょ"></label>
-        <label class="field" for="accStart"><span>いまの残高</span><input id="accStart" inputmode="numeric" placeholder="0"></label>
+        <label class="field" for="accStart"><span id="accStartLbl">いまの残高</span><input id="accStart" inputmode="numeric" placeholder="0"></label>
       </div>
       <button type="submit" class="primary">追加する</button>
     </form>
@@ -631,11 +635,11 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     }
     vv.addEventListener('resize',fix);fix();
   })();
-  var APP_VERSION=20;
+  var APP_VERSION=21;
   var KEY='atonanen-v1', DAY=86400000;
   var CATS={out:['食費','学食','交通','教材・本','日用品','遊び・趣味','服・美容','通信','その他'],in:['仕送り','バイト代','奨学金','その他']};
   var PAYS=['現金','クレカ','交通系IC','QR決済','デビット','口座引落','振込・送金'];
-  var LINKPAY={'口座引落':'引き落とし','デビット':'デビット','振込・送金':'振込','QR決済':'支払い'}, BANK2PAY={'振込':'振込・送金','ことら送金':'振込・送金','引き落とし':'口座引落','デビット':'デビット','支払い':'QR決済','送金':'QR決済'};
+  var LINKPAY={'口座引落':'引き落とし','デビット':'デビット','振込・送金':'振込','QR決済':'支払い','交通系IC':'支払い','クレカ':'利用'}, BANK2PAY={'振込':'振込・送金','ことら送金':'振込・送金','引き落とし':'口座引落','デビット':'デビット','支払い':'QR決済','送金':'QR決済','利用':'クレカ'};
   var $=function(id){return document.getElementById(id)};
   function pad(n){return String(n).padStart(2,'0')}
   function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
@@ -862,8 +866,8 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
       accSel.id='pca_'+pd.id;accSel.setAttribute('aria-label',pd.cat+'の給料の入金先');
       if(!ra.length)accWrap.hidden=true;
       else{var o0=document.createElement('option');o0.value='';o0.textContent='口座に入れない';accSel.appendChild(o0);
-        ra.forEach(function(a){var op=document.createElement('option');op.value=a.id;op.textContent=a.name;accSel.appendChild(op)});
-        var dv=state.incAcc[pd.cat];accSel.value=dv&&accById(dv)?dv:(dv===''?'':ra[0].id)}
+        ra.filter(function(a){return !isCard(a)}).forEach(function(a){var op=document.createElement('option');op.value=a.id;op.textContent=a.name;accSel.appendChild(op)});
+        var li=lastIncome(pd.cat),dv=li?li.acc:state.incAcc[pd.cat];accSel.value=dv&&accById(dv)&&!isCard(accById(dv))?dv:(dv===''?'':ra[0].id)}
       inp.addEventListener('input',function(){var v=this.value.replace(/[^0-9]/g,'');this.value=v?Number(v).toLocaleString('ja-JP'):''});
       c.querySelector('.pc-row button').addEventListener('click',function(){
         var amt=digits(inp.value);if(!amt){toast('金額を入力してください');inp.focus();return}
@@ -989,15 +993,37 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     var wrap=$('eAccWrap'), sel=$('eAcc'), accs=realAccs(), tEl=document.querySelector('input[name=type]:checked');
     if(!wrap||!tEl)return;
     var type=tEl.value, payEl=document.querySelector('input[name=pay]:checked'), pay=payEl?payEl.value:'', catEl=document.querySelector('input[name=cat]:checked'), cat=catEl?catEl.value:'';
-    var list=type==='in'?accs:(pay==='QR決済'?accs.filter(function(a){return a.kind==='emoney'}):(LINKPAY[pay]?accs.filter(function(a){return a.kind!=='emoney'}):[]));
+    var list=type==='in'?accs.filter(function(a){return !isCard(a)}):(pay==='QR決済'?accs.filter(function(a){return isEm(a)&&!isIC(a)}):(pay==='交通系IC'?accs.filter(isIC):(pay==='クレカ'?accs.filter(isCard):(LINKPAY[pay]?accs.filter(isBank):[]))));
+    renderSuggest(type,cat);
     wrap.hidden=!list.length;if(!list.length)return;
-    $('eAccLbl').textContent=type==='in'?'入金先':(pay==='QR決済'?'支払った電子マネー':(pay==='振込・送金'?'送金元の口座':'引き落とされる口座'));
+    $('eAccLbl').textContent=type==='in'?'入金先':(pay==='QR決済'||pay==='交通系IC'?'支払った電子マネー':(pay==='クレカ'?'使ったカード':(pay==='振込・送金'?'送金元の口座':'引き落とされる口座')));
     sel.textContent='';
-    var o=document.createElement('option');o.value='';o.textContent=type==='in'?'現金で受け取る':(pay==='QR決済'?'残高を管理しない':'口座とは連動しない');sel.appendChild(o);
+    var o=document.createElement('option');o.value='';o.textContent=type==='in'?'現金で受け取る':(pay==='QR決済'||pay==='交通系IC'||pay==='クレカ'?'残高を管理しない':'口座とは連動しない');sel.appendChild(o);
     list.forEach(function(a){var op=document.createElement('option');op.value=a.id;op.textContent=a.name;sel.appendChild(op)});
-    var def=type==='in'?state.incAcc[cat]:state.payAcc[pay], ok=list.some(function(a){return a.id===def});
+    var li=type==='in'?lastIncome(cat):null;
+    var def=type==='in'?(li?li.acc:state.incAcc[cat]):state.payAcc[pay], ok=list.some(function(a){return a.id===def});
     if(def===undefined||(def!==''&&!ok))def=type==='in'?'':list[0].id;
     sel.value=def;
+  }
+  function lastIncome(cat){
+    var best=null;
+    state.entries.forEach(function(e){if(e.sample||e.type!=='in'||e.cat!==cat||e.id===editingId)return;if(!best||e.date>best.date||(e.date===best.date&&(e.n||0)>(best.n||0)))best=e});
+    if(!best)return null;
+    var tx=best.bank?bankById(best.bank):null;
+    return {amount:best.amount,acc:tx&&accById(tx.acc)?tx.acc:'',date:best.date};
+  }
+  function renderSuggest(type,cat){
+    var b=$('eSuggest');if(!b)return;
+    var li=type==='in'&&!editingId?lastIncome(cat):null;
+    if(!li){b.hidden=true;return}
+    var d=parse(li.date),an=li.acc?accById(li.acc).name:'現金';
+    b.textContent='前回（'+(d.getMonth()+1)+'/'+d.getDate()+'）と同じ ¥'+yen(li.amount)+'・'+an+' を入れる';
+    b.hidden=false;
+    b.onclick=function(){
+      $('amount').value=yen(li.amount);updateSplit();
+      if(!$('eAccWrap').hidden&&[].some.call($('eAcc').options,function(o){return o.value===li.acc}))$('eAcc').value=li.acc;
+      toast('前回の金額と入金先を入れました');
+    };
   }
   function linkEntry(e,accId){
     if(!accId||!accById(accId))return null;
@@ -1062,7 +1088,7 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     $('heroSub').textContent=state.cashSetAt?'最後に数えた日 '+md(parse(state.cashSetAt)).replace(/（.）/,''):'';$('heroSub').hidden=!state.cashSetAt;
     var hint=$('heroHint');
     if(!state.cashSetAt&&!state.sample){hint.hidden=false;hint.textContent='「数え直す」から、いま財布にある現金を入れてください'}else hint.hidden=true;
-    var accTotal=0, AB=accBalances();state.accounts.forEach(function(a){accTotal+=AB.bal[a.id]});
+    var accTotal=0, AB=accBalances();state.accounts.forEach(function(a){if(!isCard(a))accTotal+=AB.bal[a.id]});
     $('balance').textContent=sgnYen(accTotal);
     renderBudgets(spentToday,tStr);
     $('spent').textContent='¥'+yen(spentPeriod);
@@ -1185,17 +1211,23 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
   $('mNext').addEventListener('click',function(){selYM=addMonths(selYM,1);renderMonth()});
 
   function isEm(a){return !!a&&a.kind==='emoney'}
+  function isCard(a){return !!a&&a.kind==='card'}
+  function isBank(a){return !!a&&!isEm(a)&&!isCard(a)}
+  function isIC(a){return isEm(a)&&(a.sub==='ic'||(!a.sub&&/suica|pasmo|icoca|manaca|kitaca|toica|sugoca|nimoca|スイカ|パスモ/i.test(a.name)))}
+  function kindLabel(a){return isCard(a)?'カード':(isIC(a)?'交通系IC':(isEm(a)?'電子マネー':''))}
   function methodsFor(dir,acc){
-    if(isEm(acc))return dir==='out'?['支払い','送金']:['チャージ','受け取り'];
     var hasEm=state.accounts.some(isEm);
+    if(isEm(acc))return dir==='out'?['支払い','送金']:['チャージ','受け取り'];
+    if(isCard(acc))return dir==='out'?['利用'].concat(hasEm?['チャージ']:[]):['引き落とし'];
     return dir==='out'?['振込','ことら送金','引き落とし','ATM'].concat(hasEm?['チャージ']:[]):['振込','ことら送金','ATM'];
   }
+  function txOut(x){return x.amount+(x.dir==='out'&&x.fee?x.fee:0)}
   var selAcc=null, armedAcc=null;
   function accById(id){for(var i=0;i<state.accounts.length;i++)if(state.accounts[i].id===id)return state.accounts[i];return null}
   function bankSorted(){return state.bank.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.n||0)-(b.n||0)})}
   function accBalances(){
     var bal={},after={};state.accounts.forEach(function(a){bal[a.id]=a.start||0});
-    bankSorted().forEach(function(x){if(bal[x.acc]===undefined)return;bal[x.acc]+=x.dir==='in'?x.amount:-x.amount;after[x.id]=bal[x.acc]});
+    bankSorted().forEach(function(x){if(bal[x.acc]===undefined)return;bal[x.acc]+=x.dir==='in'?x.amount:-txOut(x);after[x.id]=bal[x.acc]});
     return {bal:bal,after:after};
   }
   function sgnYen(n){return (n<0?'−':'')+'¥'+yen(Math.abs(n))}
@@ -1228,33 +1260,42 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
   function renderBankTo(){
     var dir=bankDir(), m=document.querySelector('input[name=bmethod]:checked'), a=document.querySelector('input[name=bacc]:checked');
     var acc=a?accById(a.value):null, mv=m?m.value:'', label='', other=null, list=[], fmt;
-    if(acc&&!isEm(acc)&&(mv==='振込'||mv==='ことら送金')){
-      list=state.accounts.filter(function(x){return x.id!==acc.id&&!isEm(x)});
+    var otherFirst=true;
+    if(isBank(acc)&&(mv==='振込'||mv==='ことら送金')){
+      list=state.accounts.filter(function(x){return x.id!==acc.id&&isBank(x)});
       label=dir==='out'?'送り先':'送金元';other=['',dir==='out'?'ほかの人・お店':'ほかの人・会社'];
       fmt=function(x){return '自分の「'+x.name+'」'+(dir==='out'?'へ':'から')};
-    }else if(acc&&!isEm(acc)&&mv==='チャージ'&&dir==='out'){
-      list=state.accounts.filter(isEm);label='チャージ先';other=['','ほかの電子マネー（残高を管理しない）'];
+    }else if((isBank(acc)||isCard(acc))&&mv==='チャージ'&&dir==='out'){
+      list=state.accounts.filter(isEm);label='チャージ先';other=['','ほかの電子マネー（残高を管理しない）'];otherFirst=false;
+      fmt=function(x){return x.name};
+    }else if(isBank(acc)&&mv==='引き落とし'&&dir==='out'){
+      list=state.accounts.filter(isCard);label='引き落とし先';other=['','カード以外（家賃・公共料金など）'];
+      fmt=function(x){return x.name+'の支払い'};
+    }else if(isCard(acc)&&mv==='引き落とし'&&dir==='in'){
+      list=state.accounts.filter(isBank);label='引き落とし元';other=['','ほか（口座を記録しない）'];otherFirst=false;
       fmt=function(x){return x.name};
     }else if(isEm(acc)&&mv==='チャージ'&&dir==='in'){
-      list=state.accounts.filter(function(x){return !isEm(x)});label='チャージ元';
-      fmt=function(x){return x.name+'（口座から）'};
+      list=state.accounts.filter(function(x){return isBank(x)||isCard(x)});label='チャージ元';otherFirst=false;
+      fmt=function(x){return x.name+(isCard(x)?'（カードで）':'（口座から）')};
     }
     var on=list.length>0||(isEm(acc)&&mv==='チャージ'&&dir==='in');
+    var feeOn=isBank(acc)&&dir==='out';$('bFeeWrap').hidden=!feeOn;if(!feeOn)$('bFee').value='';
     $('bToWrap').hidden=!on;if(!on){renderBankLink();return}
     var sel=$('bTo'),cur=sel.value;sel.textContent='';
     $('bToLbl').textContent=label;
     function add(v,t){var o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o)}
-    if(other&&mv!=='チャージ')add(other[0],other[1]);
+    if(other&&otherFirst)add(other[0],other[1]);
     list.forEach(function(x){add(x.id,fmt(x))});
-    if(mv==='チャージ'&&dir==='in')add('cash','現金');
-    if(mv==='チャージ'&&dir==='out')add(other[0],other[1]);
+    if(mv==='チャージ'&&dir==='in'){add('cash','現金');add('card','ほかのクレジットカード（記録しない）')}
+    if(other&&!otherFirst)add(other[0],other[1]);
     sel.value=cur&&[].some.call(sel.options,function(op){return op.value===cur})?cur:sel.options[0].value;
     renderBankLink();
   }
   var linkDir=null;
   function renderBankLink(){
     var dir=bankDir(), m=document.querySelector('input[name=bmethod]:checked'), to=$('bToWrap').hidden?'':$('bTo').value;
-    var on=!!(m&&m.value!=='ATM'&&m.value!=='チャージ'&&!to&&!hasSampleAcc());
+    var ac=(function(){var r=document.querySelector('input[name=bacc]:checked');return r?accById(r.value):null})();
+    var on=!!(m&&m.value!=='ATM'&&m.value!=='チャージ'&&!to&&!hasSampleAcc()&&!(isCard(ac)&&dir==='in'));
     $('bLinkWrap').hidden=!on;if(!on)return;
     $('bLinkLbl').textContent=dir==='in'?'記録画面の収入にも入れる':'記録画面の支出にも入れる';
     $('bLinkHint').hidden=dir==='in';
@@ -1268,21 +1309,23 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     linkDir=dir;
   }
   $('bTo').addEventListener('change',renderBankLink);
+  $('bFee').addEventListener('input',function(){var v=this.value.replace(/[^0-9]/g,'');this.value=v?Number(v).toLocaleString('ja-JP'):''});
   $('bLink').addEventListener('change',function(){$('bLinkCat').disabled=!this.checked});
   function renderBank(){
     var accs=state.accounts, has=accs.length>0, B=accBalances();
     if(selAcc&&!accById(selAcc))selAcc=null;
     $('bankSampleBar').hidden=!hasSampleAcc();
-    var total=0;accs.forEach(function(a){total+=B.bal[a.id]});
+    var total=0,owed=0;accs.forEach(function(a){if(isCard(a))owed+=B.bal[a.id];else total+=B.bal[a.id]});
     $('bankTotal').textContent=sgnYen(total);
-    $('bankCnt').textContent=has?accs.length+'件':'';
+    $('bankCnt').textContent=has?accs.length+'件'+(owed<0?'・カード未払い ¥'+yen(-owed):''):'';
     var list=$('accList');list.textContent='';
-    if(!has){var em=document.createElement('p');em.className='empty2';em.textContent='まだ登録がありません。下の「口座・電子マネーを追加」で、名前といまの残高を登録してください。';list.appendChild(em)}
+    if(!has){var em=document.createElement('p');em.className='empty2';em.textContent='まだ登録がありません。下の「口座・電子マネー・カードを追加」で、名前といまの残高を登録してください。';list.appendChild(em)}
     accs.forEach(function(a){
       var b=document.createElement('button');b.type='button';b.className='acc';b.setAttribute('aria-pressed',selAcc===a.id?'true':'false');
       b.innerHTML='<span class="an"></span><span class="ab"></span>';
-      b.children[0].textContent=a.name;if(isEm(a)){var kd=document.createElement('span');kd.className='kd';kd.textContent='電子マネー';b.children[0].appendChild(kd)}b.children[1].textContent=sgnYen(B.bal[a.id]);
-      b.setAttribute('aria-label',a.name+' 残高'+sgnNum(B.bal[a.id])+'円');
+      b.children[0].textContent=a.name;var kl=kindLabel(a);if(kl){var kd=document.createElement('span');kd.className='kd';kd.textContent=kl;b.children[0].appendChild(kd)}
+      b.children[1].textContent=isCard(a)?'未払い ¥'+yen(Math.max(0,-B.bal[a.id])):sgnYen(B.bal[a.id]);
+      b.setAttribute('aria-label',a.name+(isCard(a)?' 未払い'+yen(Math.max(0,-B.bal[a.id])):' 残高'+sgnNum(B.bal[a.id]))+'円');
       longPress(b,function(){openAccSheet(a)});
       b.addEventListener('click',function(){
         selAcc=selAcc===a.id?null:a.id;
@@ -1306,15 +1349,16 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
       b.innerHTML='<span class="d"></span><span class="t"></span><span class="a"></span><span class="b"></span>';
       var d=parse(x.date);b.children[0].textContent=(d.getMonth()+1)+'/'+d.getDate();
       var t=b.children[1];t.textContent=x.method;
-      var pt=partner(x), sub=pt&&accById(pt.acc)?(x.dir==='out'?'→ ':'← ')+accById(pt.acc).name:(x.src==='cash'?'← 現金'+(x.memo?' '+x.memo:''):x.memo);
+      var pt=partner(x), sub=pt&&accById(pt.acc)?(x.dir==='out'?'→ ':'← ')+accById(pt.acc).name:(x.src==='cash'?'← 現金'+(x.memo?' '+x.memo:''):(x.src==='card'?'← クレジットカード'+(x.memo?' '+x.memo:''):x.memo));
       if(sub){var sm=document.createElement('small');sm.textContent=sub;t.appendChild(sm)}
       if(!selAcc){var pm=document.createElement('span');pm.className='pm';pm.textContent=accById(x.acc).name;t.appendChild(pm)}
-      b.children[2].textContent=(x.dir==='in'?'+':'−')+yen(x.amount);b.children[2].classList.add(x.dir);
+      b.children[2].textContent=(x.dir==='in'?'+':'−')+yen(txOut(x));b.children[2].classList.add(x.dir);
+      if(x.dir==='out'&&x.fee){var fs=document.createElement('small');fs.className='fee';fs.textContent='手数料'+yen(x.fee);b.children[2].appendChild(fs)}
       b.children[3].textContent=sgnNum(B.after[x.id]);
       b.setAttribute('aria-label',accById(x.acc).name+' '+x.method+' '+(x.dir==='in'?'入金':'出金')+yen(x.amount)+'円、長押しで編集・削除');
       longPress(b,function(){openBankSheet(x)});
       return b;
-    },function(x){return x.dir==='in'?[x.amount,0]:[0,x.amount]},'まだ記録がありません。上のフォームから入金・出金を記録しましょう。');
+    },function(x){return x.dir==='in'?[x.amount,0]:[0,txOut(x)]},'まだ記録がありません。上のフォームから入金・出金を記録しましょう。');
     if(selAcc){
       var c=document.createElement('div');c.className='brow carry';
       c.innerHTML='<span class="d"></span><span class="t">登録時の残高</span><span class="a"></span><span class="b"></span>';
@@ -1343,7 +1387,7 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     });
   }
   document.querySelectorAll('input[name=bdir]').forEach(function(r){r.addEventListener('change',renderBankForm)});
-  $('accKind').addEventListener('change',function(){$('accName').placeholder=this.value==='emoney'?'例：PayPay':'例：ゆうちょ'});
+  $('accKind').addEventListener('change',function(){var v=this.value;$('accName').placeholder=v==='qr'?'例：PayPay':(v==='ic'?'例：Suica':(v==='card'?'例：楽天カード':'例：ゆうちょ'));$('accStartLbl').textContent=v==='card'?'いまの未払い額':'いまの残高'});
   ['bAmount','accStart'].forEach(function(id){$(id).addEventListener('input',function(){var v=this.value.replace(/[^0-9]/g,'');this.value=v?Number(v).toLocaleString('ja-JP'):''})});
   $('bDate').value=ymd(today0());
   $('bankForm').addEventListener('submit',function(ev){
@@ -1361,8 +1405,10 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     }
     state.bseq=(state.bseq||0)+1;
     var x={id:'b'+Date.now()+'_'+state.bseq,n:wasEdit?wasEdit.n:state.bseq,date:date,acc:a.value,dir:dir,method:m.value,amount:amt,memo:$('bMemo').value.trim()};
+    var fee=$('bFeeWrap').hidden?0:digits($('bFee').value);if(fee)x.fee=fee;
     state.bank.push(x);
     if(to==='cash'){x.src='cash';to=''}
+    else if(to==='card'){x.src='card';to=''}
     else if(to){var pid='bp'+Date.now();x.pair=pid;state.bseq++;state.bank.push({id:x.id+'p',n:state.bseq,date:date,acc:to,dir:dir==='out'?'in':'out',method:m.value,amount:amt,memo:x.memo,pair:pid})}
     var ent=null;
     if(!to&&!$('bLinkWrap').hidden){
@@ -1371,15 +1417,16 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
         var cat=$('bLinkCat').value;state.bLinkCat[dir]=cat;
         if(state.sample)clearSample();
         state.seq=(state.seq||0)+1;
-        ent={id:'e'+Date.now()+'_'+state.seq,n:state.seq,date:date,type:dir,amount:amt,cat:cat,memo:x.memo};
-        if(dir==='out')ent.pay=BANK2PAY[m.value]||'口座引落';
+        ent={id:'e'+Date.now()+'_'+state.seq,n:state.seq,date:date,type:dir,amount:amt+(dir==='out'?fee:0),cat:cat,memo:x.memo||(fee&&dir==='out'?'手数料込み':'')};
+        if(dir==='out')ent.pay=m.value==='支払い'?(isIC(accById(a.value))?'交通系IC':'QR決済'):(BANK2PAY[m.value]||'口座引落');
+        if(dir==='in')state.incAcc[cat]=a.value;
         ent.bank=x.id;x.entry=ent.id;state.entries.push(ent);
       }
     }
     state.lastAcc=a.value;save();
-    $('bAmount').value='';$('bMemo').value='';$('bDate').value=ymd(today0());
+    $('bAmount').value='';$('bMemo').value='';$('bFee').value='';$('bDate').value=ymd(today0());
     if(wasEdit){endBankEdit(true);dropKeyboard();settle('viewBank','bankForm',render);toast('変更を保存しました');return}
-    dropKeyboard();settle('viewBank','bankForm',render);toast(m.value==='チャージ'?'チャージを記録しました'+(x.src==='cash'?'（財布の現金から）':''):(to?'口座間の移動を記録しました':(dir==='in'?'入金':'出金')+'を記録しました'+(ent?'（記録画面にも反映）':'')));
+    dropKeyboard();settle('viewBank','bankForm',render);toast(m.value==='チャージ'?'チャージを記録しました'+(x.src==='cash'?'（財布の現金から）':(x.src==='card'?'（カードで）':'')):(to?'口座間の移動を記録しました':(dir==='in'?'入金':'出金')+'を記録しました'+(ent?'（記録画面にも反映）':'')));
   });
   $('accForm').addEventListener('submit',function(ev){
     ev.preventDefault();
@@ -1388,8 +1435,9 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     var wasSample=hasSampleAcc();if(wasSample)dropSampleAcc();
     if(state.accounts.some(function(a){return a.name===name})){toast('同じ名前のものがあります');$('accName').focus();return}
     var hadAcc=state.accounts.length>0;
-    var kind=$('accKind').value==='emoney'?'emoney':'bank';
-    state.accounts.push({id:'a'+Date.now(),name:name,kind:kind,start:digits($('accStart').value)});
+    var kv=$('accKind').value, kind=kv==='qr'||kv==='ic'?'emoney':(kv==='card'?'card':'bank'), na={id:'a'+Date.now(),name:name,kind:kind,start:kind==='card'?-digits($('accStart').value):digits($('accStart').value)};
+    if(kind==='emoney')na.sub=kv;
+    state.accounts.push(na);
     save();$('accName').value='';$('accStart').value='';
     dropKeyboard();
     if(hadAcc)settle('viewBank','accForm',render);else{render();$('viewBank').scrollTop=0}
@@ -1479,7 +1527,7 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     realAcc.forEach(function(a){
       var ex=accById(String(a.id))||state.accounts.filter(function(x){return x.name===a.name})[0];
       if(ex){idMap[a.id]=ex.id;return}
-      state.accounts.push({id:String(a.id),name:String(a.name),kind:a.kind==='emoney'?'emoney':'bank',start:Math.round(Number(a.start)||0)});idMap[a.id]=String(a.id);accAdded++;
+      var nk={id:String(a.id),name:String(a.name),kind:a.kind==='emoney'||a.kind==='card'?a.kind:'bank',start:Math.round(Number(a.start)||0)};if(a.sub==='qr'||a.sub==='ic')nk.sub=a.sub;state.accounts.push(nk);idMap[a.id]=String(a.id);accAdded++;
     });
     var bids={},maxB=state.bseq||0;state.bank.forEach(function(x){bids[x.id]=1;if(x.n>maxB)maxB=x.n});
     (d.bank||[]).forEach(function(x){
@@ -1488,7 +1536,8 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
       var y={id:String(x.id),n:Number(x.n)||0,date:x.date,acc:idMap[x.acc],dir:x.dir,method:String(x.method||'振込'),amount:Math.round(x.amount),memo:String(x.memo||'')};
       if(x.pair)y.pair=String(x.pair);
       if(x.entry)y.entry=String(x.entry);
-      if(x.src==='cash')y.src='cash';
+      if(x.src==='cash'||x.src==='card')y.src=x.src;
+      if(x.fee>0)y.fee=Math.round(x.fee);
       state.bank.push(y);bids[y.id]=1;bkAdded++;if(y.n>maxB)maxB=y.n;
     });
     state.bseq=maxB;
@@ -1690,7 +1739,7 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     else{delete e.pay;delete e.points}
     var newAcc=$('eAccWrap').hidden?'':$('eAcc').value, tx=e.bank?bankById(e.bank):null, linkAmt=type==='in'?amt:money(e);
     if(tx&&newAcc&&tx.acc===newAcc&&linkAmt){
-      tx.date=e.date;tx.dir=type;tx.amount=linkAmt;
+      tx.date=e.date;tx.dir=type;if(tx.fee&&type==='out'&&linkAmt>tx.fee)tx.amount=linkAmt-tx.fee;else{tx.amount=linkAmt;delete tx.fee}
       if(!tx.memo||tx.memo===oldAuto)tx.memo=e.memo||e.cat;
       if(type==='in')tx.method=tx.method==='引き落とし'||tx.method==='支払い'||tx.method==='デビット'?'振込':tx.method;
       else if(e.pay!==oldPay||tx.dir!==type)tx.method=LINKPAY[e.pay]||tx.method;
@@ -1701,7 +1750,7 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     }
     save();endEntryEdit();dropKeyboard();settle('viewHome','entryForm',render);toast('変更を保存しました');
   }
-  function bankTitle(x){var a=accById(x.acc),d=parse(x.date);return (d.getMonth()+1)+'/'+d.getDate()+'　'+(a?a.name:'')+'　'+x.method+'　'+(x.dir==='in'?'+':'−')+'¥'+yen(x.amount)}
+  function bankTitle(x){var a=accById(x.acc),d=parse(x.date);return (d.getMonth()+1)+'/'+d.getDate()+'　'+(a?a.name:'')+'　'+x.method+'　'+(x.dir==='in'?'+':'−')+'¥'+yen(txOut(x))+(x.fee&&x.dir==='out'?'（手数料'+yen(x.fee)+'込み）':'')}
   function bankPartner(x){if(!x.pair)return null;for(var i=0;i<state.bank.length;i++){var y=state.bank[i];if(y.pair===x.pair&&y.id!==x.id)return y}return null}
   function deleteBank(x){
     state.bank=state.bank.filter(function(y){return y.id!==x.id&&!(x.pair&&y.pair===x.pair)});
@@ -1725,20 +1774,21 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     var w=document.createElement('div');w.className='accedit';
     w.innerHTML='<div class="t"></div><div class="row2"><label class="field" for="aeName"><span>名前</span><input id="aeName" maxlength="16"></label><label class="field" for="aeBal"><span>いまの残高</span><input id="aeBal" inputmode="numeric"></label></div><div class="cur"></div><div class="bb"><button type="button" class="ng">やめる</button><button type="button" class="ok">保存</button></div>';
     w.querySelector('.t').textContent='「'+a.name+'」を変更';
-    w.querySelector('.cur').textContent='アプリ上の残高は '+sgnYen(bal)+' です。違っていたら、実際の残高を入れてください。差額は今日の日付で「残高調整」として記録されます。';
-    var ni=w.querySelector('#aeName'),bi=w.querySelector('#aeBal');ni.value=a.name;bi.value=bal>0?yen(bal):'0';
+    var cd=isCard(a);if(cd)w.querySelector('label[for=aeBal] span').textContent='いまの未払い額';
+    w.querySelector('.cur').textContent=(cd?'アプリ上の未払い額は ¥'+yen(Math.max(0,-bal))+' です。違っていたら、カード会社のアプリなどに出ている金額を入れてください。':'アプリ上の残高は '+sgnYen(bal)+' です。違っていたら、実際の残高を入れてください。')+'差額は今日の日付で「残高調整」として記録されます。';
+    var ni=w.querySelector('#aeName'),bi=w.querySelector('#aeBal');ni.value=a.name;bi.value=cd?yen(Math.max(0,-bal)):(bal>0?yen(bal):'0');
     bi.addEventListener('input',function(){var v=this.value.replace(/[^0-9]/g,'');this.value=v?Number(v).toLocaleString('ja-JP'):''});
     w.querySelector('.ng').addEventListener('click',function(){editAccId=null;dropKeyboard();renderBank()});
     w.querySelector('.ok').addEventListener('click',function(){
       var name=ni.value.trim();
       if(!name){toast('名前を入力してください');ni.focus();return}
       if(state.accounts.some(function(x){return x.id!==a.id&&x.name===name})){toast('同じ名前のものがあります');ni.focus();return}
-      var want=digits(bi.value), cur=accBalances().bal[a.id], diff=want-cur, msg=[];
+      var want=cd?-digits(bi.value):digits(bi.value), cur=accBalances().bal[a.id], diff=want-cur, msg=[];
       if(name!==a.name){msg.push('名前を「'+name+'」に');a.name=name}
       if(diff){
         state.bseq=(state.bseq||0)+1;
         state.bank.push({id:'b'+Date.now()+'_'+state.bseq+'a',n:state.bseq,date:ymd(today0()),acc:a.id,dir:diff>0?'in':'out',method:'残高調整',amount:Math.abs(diff),memo:''});
-        msg.push('残高を ¥'+yen(want)+' に');
+        msg.push(cd?'未払い額を ¥'+yen(-want)+' に':'残高を ¥'+yen(want)+' に');
       }
       editAccId=null;save();dropKeyboard();render();
       toast(msg.length?msg.join('、')+'変更しました':'変更はありませんでした');
@@ -1751,7 +1801,7 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
   }
   function openAccSheet(a){
     var bal=accBalances().bal[a.id];
-    openSheet(a.name+'　'+sgnYen(bal),(isEm(a)?'電子マネー':'銀行口座')+(a.sample?'（サンプル）':''),a.sample?null:function(){openAccEditor(a)},function(){deleteAccount(a)},'名前・残高を変更する');
+    openSheet(a.name+'　'+(isCard(a)?'未払い ¥'+yen(Math.max(0,-bal)):sgnYen(bal)),(kindLabel(a)||'銀行口座')+(a.sample?'（サンプル）':''),a.sample?null:function(){openAccEditor(a)},function(){deleteAccount(a)},'名前・残高を変更する');
     $('sheetDel').textContent='削除する（記録も消えます）';
   }
   function openBankSheet(x){
@@ -1769,9 +1819,9 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
     editingBankId=x.id;
     $(x.dir==='in'?'bIn':'bOut').checked=true;
     renderBankForm();setRadio('bacc',x.acc);renderBankMethods();setRadio('bmethod',x.method);renderBankTo();
-    if(!$('bToWrap').hidden){var pt=bankPartner(x),v=x.src==='cash'?'cash':(pt?pt.acc:'');if([].some.call($('bTo').options,function(o){return o.value===v}))$('bTo').value=v;renderBankLink()}
+    if(!$('bToWrap').hidden){var pt=bankPartner(x),v=x.src==='cash'?'cash':(x.src==='card'?'card':(pt?pt.acc:''));if([].some.call($('bTo').options,function(o){return o.value===v}))$('bTo').value=v;renderBankLink()}
     if(!$('bLinkWrap').hidden){$('bLink').checked=false;$('bLinkCat').disabled=true}
-    $('bAmount').value=yen(x.amount);$('bDate').value=x.date;$('bMemo').value=x.memo||'';
+    $('bAmount').value=yen(x.amount);$('bFee').value=x.fee?yen(x.fee):'';$('bDate').value=x.date;$('bMemo').value=x.memo||'';
     $('bEditBar').hidden=false;$('bSubmit').textContent='変更を保存';
     renderBank();
     show('bank');
@@ -1783,7 +1833,7 @@ details summary::after{content:" ＋"} details[open] summary::after{content:" �
   }
   $('bEditCancel').addEventListener('click',function(){endBankEdit();dropKeyboard();render()});
 
-  var SECNAMES={hero:'財布の現金',form:'記録の入力',budget:'予算',book:'通帳',cats:'何に使った？',pays:'どうやって払った？',settings:'設定',msum:'収入・支出・収支',trend:'6か月の推移',minc:'収入の内訳',mcat:'支出の内訳',mpay:'支払い方法別',banktop:'合計と口座の一覧',bform:'入出金の入力',bbook:'入出金の記録',badd:'口座・電子マネーを追加'};
+  var SECNAMES={hero:'財布の現金',form:'記録の入力',budget:'予算',book:'通帳',cats:'何に使った？',pays:'どうやって払った？',settings:'設定',msum:'収入・支出・収支',trend:'6か月の推移',minc:'収入の内訳',mcat:'支出の内訳',mpay:'支払い方法別',banktop:'合計と口座の一覧',bform:'入出金の入力',bbook:'入出金の記録',badd:'口座・電子マネー・カードを追加'};
   var SECDEF={viewHome:['hero','form','budget','book','cats','pays','settings'],viewMonth:['msum','trend','minc','mcat','mpay'],viewBank:['banktop','bform','bbook','badd']};
   function orderSecs(v,want){
     var box=$('secs_'+v);if(!box)return;var els={};
