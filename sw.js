@@ -1,5 +1,5 @@
 // コメトレ service worker
-const VERSION = "kometore-v9";
+const VERSION = "kometore-v10";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 
 self.addEventListener("install", (e) => {
